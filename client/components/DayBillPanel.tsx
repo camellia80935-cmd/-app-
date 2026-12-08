@@ -133,32 +133,29 @@ export function DayBillPanel({
             dayExpenses.map((exp) => (
               <div
                 key={exp.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => onOpenEditExpense(exp)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onOpenEditExpense(exp);
-                  }
-                }}
-                className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E6DFD4] flex items-center justify-between gap-2 cursor-pointer hover:border-[#C9BFAF] hover:bg-[#F6F2EA] transition-colors"
+                className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E6DFD4] flex items-center justify-between gap-2 hover:border-[#C9BFAF] hover:bg-[#F6F2EA] transition-colors"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <CategoryIconBadge code={exp.category_code} />
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-[#433D36] truncate">
-                      {getCategoryLabel(exp.category_code)}
+                <button
+                  type="button"
+                  onClick={() => onOpenEditExpense(exp)}
+                  className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <CategoryIconBadge code={exp.category_code} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-[#433D36] truncate">
+                        {getCategoryLabel(exp.category_code)}
+                      </div>
+                      {exp.description && (
+                        <div className="text-[11px] text-[#857D73] truncate">{exp.description}</div>
+                      )}
                     </div>
-                    {exp.description && (
-                      <div className="text-[11px] text-[#857D73] truncate">{exp.description}</div>
-                    )}
                   </div>
-                </div>
-                <div className="flex flex-col items-end gap-1 shrink-0">
-                  <span className="text-sm font-semibold font-num text-[#433D36]">
+                  <span className="text-sm font-semibold font-num text-[#433D36] shrink-0">
                     {formatCents(exp.amount_cents)}
                   </span>
+                </button>
+                <div className="shrink-0">
                   <InvoiceStamp
                     status={exp.invoice_status}
                     onQuickIssue={

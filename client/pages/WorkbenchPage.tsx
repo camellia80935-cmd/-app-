@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarGrid } from '../components/CalendarGrid';
 import { DayBillPanel } from '../components/DayBillPanel';
 import { ExpenseModal } from '../components/ExpenseModal';
 import { PendingInvoiceDrawer } from '../components/PendingInvoiceDrawer';
-import { NotchToastHost, type ToastState } from '../components/ui/NotchToastHost';
+import { NotchToastHost, toast } from '../components/ui/NotchToastHost';
 import { createDefaultRepository } from '../repositories';
 import {
   formatCents,
@@ -47,26 +47,8 @@ export function WorkbenchPage({ service: externalService, initialToday }: Workbe
   const [drawerItems, setDrawerItems] = useState<PendingDrawerItem[]>([]);
   const [drawerTotalCents, setDrawerTotalCents] = useState(0);
 
-  const [toast, setToast] = useState<ToastState | null>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const showToast = useCallback((message: string) => {
-    setToast({ id: Date.now(), message });
-    if (toastTimerRef.current !== null) {
-      clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = setTimeout(() => {
-      setToast(null);
-      toastTimerRef.current = null;
-    }, 2200);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
+    toast(message, { duration: 2200 });
   }, []);
 
   const refreshData = useCallback(
@@ -300,7 +282,7 @@ export function WorkbenchPage({ service: externalService, initialToday }: Workbe
         onQuickIssue={(id) => void handleQuickIssue(id)}
       />
 
-      <NotchToastHost toast={toast} />
+      <NotchToastHost />
     </div>
   );
 }

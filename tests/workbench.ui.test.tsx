@@ -57,12 +57,15 @@ describe('0.1.0 M1 Core Ledger UI', () => {
     expect(screen.getByText('高速服务区加油')).toBeInTheDocument();
     expect(screen.getByText(/待开发票 1 笔/)).toBeInTheDocument();
 
-    // Quick-issue invoice from day list stamp
-    fireEvent.click(screen.getByRole('button', { name: '待开发票' }));
+    // Quick-issue invoice from day list stamp (both click and keyboard Enter must NOT open edit modal)
+    const stampBtn = screen.getByRole('button', { name: '待开发票' });
+    stampBtn.focus();
+    fireEvent.click(stampBtn);
     await waitFor(() => {
       expect(screen.getByText('✓ 暂无待开发票')).toBeInTheDocument();
     });
     expect(screen.getByText('已开发票')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Turn trip day OFF -> expense must remain
     fireEvent.click(screen.getByRole('switch', { name: '出差日' }));
