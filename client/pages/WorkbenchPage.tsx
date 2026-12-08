@@ -264,7 +264,10 @@ export function WorkbenchPage({ service: externalService, initialToday }: Workbe
 
                 <button
                   type="button"
-                  onClick={() => setDrawerOpen(true)}
+                  onClick={() => {
+                    setDrawerFilter('all');
+                    setDrawerOpen(true);
+                  }}
                   className={
                     globalPending.count > 0
                       ? 'paper-btn px-3.5 py-1.5 rounded-full bg-[#FDF3E4] border-[#ECD0C3] text-[#C8503B] flex items-center gap-2 text-xs md:text-sm font-medium cursor-pointer'

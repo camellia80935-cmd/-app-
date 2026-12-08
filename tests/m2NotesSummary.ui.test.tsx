@@ -162,11 +162,19 @@ describe('0.2.0 M2 Handwriting/Text Notes & Monthly Summary UI', () => {
     expect(screen.getByText('1 天')).toBeInTheDocument();
     expect(screen.getAllByText('¥350.00').length).toBeGreaterThanOrEqual(1);
 
-    // Click pending invoice row in P-05 -> opens P-04 drawer
+    // Click pending invoice row in P-05 -> opens P-04 drawer preset to 仅看本月
     fireEvent.click(screen.getByRole('button', { name: /待开发票（2 笔/ }));
     const drawer = await screen.findByRole('dialog');
     expect(within(drawer).getByText('共 2 笔待开发票 · 合计 ¥350.00')).toBeInTheDocument();
     fireEvent.click(within(drawer).getByRole('button', { name: '关闭抽屉' }));
+
+    // Return to P-01 and click top pending banner -> must reset to 全部未开票
+    fireEvent.click(screen.getByRole('button', { name: '← 返回日历账本' }));
+    fireEvent.click(await screen.findByRole('button', { name: /待开发票 2 笔/ }));
+    const drawerFromTop = await screen.findByRole('dialog');
+    expect(within(drawerFromTop).getByRole('button', { name: '全部未开票' })).toHaveClass('bg-[#433D36]');
+    fireEvent.click(within(drawerFromTop).getByRole('button', { name: '关闭抽屉' }));
+    fireEvent.click(await screen.findByRole('button', { name: /月度汇总/ }));
 
     // Jump back to 12-08 from trip sticker -> P-01 + P-02 expanded
     fireEvent.click(screen.getByRole('button', { name: '12-08' }));

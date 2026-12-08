@@ -154,10 +154,20 @@ export function NotePanel({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const w = canvas.parentElement?.clientWidth || 320;
-    if (canvas.width !== w) canvas.width = w;
-    if (canvas.height !== canvasHeight) canvas.height = canvasHeight;
-    redrawCanvas(strokes);
+    const syncSize = () => {
+      const w = canvas.parentElement?.clientWidth || 320;
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== canvasHeight) canvas.height = canvasHeight;
+      redrawCanvas(strokesRef.current);
+    };
+    syncSize();
+    const parent = canvas.parentElement;
+    if (!parent || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      syncSize();
+    });
+    observer.observe(parent);
+    return () => observer.disconnect();
   }, [canvasHeight, strokes, redrawCanvas]);
 
   useEffect(() => {
@@ -273,6 +283,7 @@ export function NotePanel({
     };
     activeStrokeRef.current = newStroke;
     const nextStrokes = [...strokesRef.current, newStroke];
+    strokesRef.current = nextStrokes;
     setStrokes(nextStrokes);
     redrawCanvas(nextStrokes);
   };
@@ -301,6 +312,7 @@ export function NotePanel({
     const prevSnapshot = undoStack[undoStack.length - 1];
     setUndoStack((prev) => prev.slice(0, -1));
     setRedoStack((prev) => [...prev, strokesRef.current]);
+    strokesRef.current = prevSnapshot;
     setStrokes(prevSnapshot);
     redrawCanvas(prevSnapshot);
     void persistStrokes(selectedDate, prevSnapshot, canvasHeightRef.current);
@@ -311,6 +323,7 @@ export function NotePanel({
     const nextSnapshot = redoStack[redoStack.length - 1];
     setRedoStack((prev) => prev.slice(0, -1));
     setUndoStack((prev) => [...prev, strokesRef.current]);
+    strokesRef.current = nextSnapshot;
     setStrokes(nextSnapshot);
     redrawCanvas(nextSnapshot);
     void persistStrokes(selectedDate, nextSnapshot, canvasHeightRef.current);
@@ -320,6 +333,7 @@ export function NotePanel({
     if (strokesRef.current.length === 0) return;
     setUndoStack((prev) => [...prev, strokesRef.current]);
     setRedoStack([]);
+    strokesRef.current = [];
     setStrokes([]);
     redrawCanvas([]);
     void persistStrokes(selectedDate, [], canvasHeightRef.current);
@@ -336,7 +350,7 @@ export function NotePanel({
   return (
     <aside
       aria-label="当日备注栏"
-      className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[#E4DDD2] bg-[#FAF7F2] p-4 flex flex-col gap-2.5"
+      className="lg:col-span-3 xl:col-span-4 border-t lg:border-t-0 lg:border-l border-[#E4DDD2] bg-[#FAF7F2] p-4 flex flex-col gap-2.5"
     >
       <div className="flex items-center justify-between pb-2 border-b border-dashed border-[#DFD8CC]">
         <div className="flex items-center gap-2">

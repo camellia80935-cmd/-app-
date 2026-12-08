@@ -77,13 +77,15 @@ export function DayBillPanel({
   return (
     <section
       className={`${
-        notePanelOpen ? 'lg:col-span-3 p-4 pl-6' : 'lg:col-span-5 p-4 md:p-5 pl-7 md:pl-8'
+        notePanelOpen
+          ? 'lg:col-span-4 xl:col-span-3 p-4 pl-6'
+          : 'lg:col-span-5 p-4 md:p-5 pl-7 md:pl-8'
       } bg-[#FFFDF9] binder-holes flex flex-col justify-between`}
     >
       <div>
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-dashed border-[#DFD8CC]">
-          <div>
-            <div className="text-base font-semibold font-num text-[#433D36]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-dashed border-[#DFD8CC]">
+          <div className="min-w-0">
+            <div className="text-base font-semibold font-num text-[#433D36] whitespace-nowrap">
               {selectedDate} {formatWeekdayLabel(selectedDate)}
             </div>
             <div className="text-[11px] text-[#857D73]">点日期或“备注”可在右侧手写涂画</div>
@@ -160,24 +162,22 @@ export function DayBillPanel({
                 <button
                   type="button"
                   onClick={() => onOpenEditExpense(exp)}
-                  className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer"
+                  className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <CategoryIconBadge code={exp.category_code} />
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-[#433D36] truncate">
-                        {getCategoryLabel(exp.category_code)}
-                      </div>
-                      {exp.description && (
-                        <div className="text-[11px] text-[#857D73] truncate">{exp.description}</div>
-                      )}
+                  <CategoryIconBadge code={exp.category_code} />
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-[#433D36] truncate">
+                      {getCategoryLabel(exp.category_code)}
                     </div>
+                    {exp.description && (
+                      <div className="text-[11px] text-[#857D73] truncate">{exp.description}</div>
+                    )}
                   </div>
-                  <span className="text-sm font-semibold font-num text-[#433D36] shrink-0">
+                </button>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="text-sm font-semibold font-num text-[#433D36]">
                     {formatCents(exp.amount_cents)}
                   </span>
-                </button>
-                <div className="shrink-0">
                   <InvoiceStamp
                     status={exp.invoice_status}
                     onQuickIssue={
