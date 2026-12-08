@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+:root {
+  --paper-outer: #EFEBE4;
+  --paper-bg: #FAF7F2;
+  --paper-card: #FFFDF9;
+  --ink: #433D36;
+  --ink-muted: #857D73;
+  --line: #DDD5C9;
+  --line-soft: #E4DDD2;
+  --indigo-bg: #EDF2FC;
+  --indigo-ink: #385599;
+  --indigo-solid: #3B5B9E;
+  --tomato-bg: #FDF3E4;
+  --tomato-ink: #C8503B;
+  --jade-bg: #E9F5F0;
+  --jade-ink: #2F856B;
+  --stone-bg: #F4F1EB;
+  --stone-ink: #857D73;
+}
+
+body {
+  background-color: var(--paper-outer);
+  color: var(--ink);
+  font-family: "Calibri", "OPPO Sans", "Noto Sans SC", "DengXian", "PingFang SC", sans-serif;
+  letter-spacing: 0.02em;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-num {
+  font-family: "Calibri", "Segoe UI", "OPPO Sans", "Noto Sans SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.paper-card {
+  background-color: var(--paper-card);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 16px rgba(84, 70, 52, 0.08), 0 1px 0 #E5DDD2;
+}
+
+.paper-btn {
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 3px rgba(84, 70, 52, 0.07);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.12s ease;
+}
+
+.paper-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.stamp {
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transform: rotate(-1deg);
+  user-select: none;
+}
+
+.binder-holes {
+  background-image: radial-gradient(circle at 12px 24px, #E2DBD0 3.5px, transparent 4px);
+  background-size: 24px 48px;
+  background-repeat: repeat-y;
+}
+
+.hold-btn {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
