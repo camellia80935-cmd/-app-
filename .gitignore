@@ -1,0 +1,67 @@
+# 密码、密钥与敏感配置
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+local.properties
+*secret*
+*credentials*.json
+
+# 真实用户数据与本地数据库
+user_data/
+real_data/
+backups/
+exports/
+handwriting_data/
+receipts/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# 依赖与包管理缓存
+node_modules/
+.pnpm-store/
+.yarn/
+.gradle/
+.dart_tool/
+.pub-cache/
+vendor/
+__pycache__/
+.venv/
+venv/
+
+# 构建产物与打包结果
+dist/
+build/
+out/
+release/
+*.apk
+*.aab
+*.ipa
+*.exe
+.next/
+.nuxt/
+
+# 临时文件、日志与环境杂项
+tmp/
+temp/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.log
+logs/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
