@@ -15,7 +15,7 @@ describe('0.1.0 M1 Core Ledger UI', () => {
     expect(screen.getByText('✓ 暂无待开发票')).toBeInTheDocument();
     expect(screen.getByText('当日暂无报销费用')).toBeInTheDocument();
 
-    expect(screen.queryByText('月度汇总')).not.toBeInTheDocument();
+    expect(screen.queryByText('上传凭证')).not.toBeInTheDocument();
     expect(screen.queryByText('电脑看账')).not.toBeInTheDocument();
   });
 

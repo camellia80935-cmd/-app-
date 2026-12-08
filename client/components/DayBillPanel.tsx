@@ -7,8 +7,10 @@ import { PaperSwitch } from './ui/PaperSwitch';
 
 interface DayBillPanelProps {
   selectedDate: string;
+  notePanelOpen: boolean;
   dailyRecord: DailyRecord | null;
   dayExpenses: Expense[];
+  onToggleNotePanel: () => void;
   onToggleTripDay: (isTrip: boolean) => void;
   onSaveTripLocation: (dateStr: string, location: string) => void;
   onOpenCreateExpense: () => void;
@@ -18,8 +20,10 @@ interface DayBillPanelProps {
 
 export function DayBillPanel({
   selectedDate,
+  notePanelOpen,
   dailyRecord,
   dayExpenses,
+  onToggleNotePanel,
   onToggleTripDay,
   onSaveTripLocation,
   onOpenCreateExpense,
@@ -71,22 +75,40 @@ export function DayBillPanel({
   const subtotalCents = sumExpenseCents(dayExpenses);
 
   return (
-    <section className="md:col-span-5 p-4 md:p-5 pl-7 md:pl-8 bg-[#FFFDF9] binder-holes flex flex-col justify-between">
+    <section
+      className={`${
+        notePanelOpen ? 'lg:col-span-3 p-4 pl-6' : 'lg:col-span-5 p-4 md:p-5 pl-7 md:pl-8'
+      } bg-[#FFFDF9] binder-holes flex flex-col justify-between`}
+    >
       <div>
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-dashed border-[#DFD8CC]">
           <div>
-            <div className="text-lg font-semibold font-num text-[#433D36]">
+            <div className="text-base font-semibold font-num text-[#433D36]">
               {selectedDate} {formatWeekdayLabel(selectedDate)}
             </div>
-            <div className="text-xs text-[#857D73]">点击费用可编辑 · 点印章一键核销</div>
+            <div className="text-[11px] text-[#857D73]">点日期或“备注”可在右侧手写涂画</div>
           </div>
-          <button
-            type="button"
-            onClick={onOpenCreateExpense}
-            className="paper-btn px-4 py-2 rounded-xl bg-[#3B5B9E] text-[#FFFDF9] text-sm font-medium flex items-center gap-1.5 shrink-0 hover:bg-[#324E8A] cursor-pointer"
-          >
-            <span>+ 记一笔</span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              aria-pressed={notePanelOpen}
+              onClick={onToggleNotePanel}
+              className={`paper-btn px-2.5 py-1.5 rounded-xl text-xs font-medium cursor-pointer ${
+                notePanelOpen
+                  ? 'bg-[#EDF2FC] border-[#C6D5F5] text-[#385599]'
+                  : 'bg-[#FAF7F2] text-[#433D36] hover:bg-[#F4F1EB]'
+              }`}
+            >
+              ✎ 备注
+            </button>
+            <button
+              type="button"
+              onClick={onOpenCreateExpense}
+              className="paper-btn px-3 py-1.5 rounded-xl bg-[#3B5B9E] text-[#FFFDF9] text-xs font-medium flex items-center gap-1 shrink-0 hover:bg-[#324E8A] cursor-pointer"
+            >
+              <span>+ 记一笔</span>
+            </button>
+          </div>
         </div>
 
         <div className="my-3 p-3 rounded-xl bg-[#FAF7F2] border border-[#E4DDD2] flex flex-col gap-2">

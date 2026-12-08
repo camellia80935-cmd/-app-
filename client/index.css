@@ -76,3 +76,14 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
+
+.ruled-paper {
+  background-color: #FFFDF8;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    #EFE9DE 27px,
+    #EFE9DE 28px
+  );
+}

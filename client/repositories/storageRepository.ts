@@ -1,6 +1,10 @@
-import type { DailyRecord, Expense } from '../types/ledger';
+import type { DailyRecord, Expense, HandwritingNote, HandwritingNoteFlag } from '../types/ledger';
 
 export type UpsertDailyRecordInput = Omit<DailyRecord, 'updated_at'> & {
+  updated_at?: string;
+};
+
+export type UpsertHandwritingNoteInput = Omit<HandwritingNote, 'updated_at'> & {
   updated_at?: string;
 };
 
@@ -17,6 +21,9 @@ export interface StorageRepository {
   listDailyRecordsByMonth(yearMonth: string): Promise<DailyRecord[]>;
   listAllDailyRecords(): Promise<DailyRecord[]>;
   upsertDailyRecord(record: UpsertDailyRecordInput): Promise<DailyRecord>;
+  getHandwritingNote(recordDate: string): Promise<HandwritingNote | null>;
+  listHandwritingNoteFlagsByMonth(yearMonth: string): Promise<HandwritingNoteFlag[]>;
+  upsertHandwritingNote(note: UpsertHandwritingNoteInput): Promise<HandwritingNote>;
   getExpenseById(id: string): Promise<Expense | null>;
   listExpensesByDate(expenseDate: string): Promise<Expense[]>;
   listExpensesByMonth(yearMonth: string): Promise<Expense[]>;

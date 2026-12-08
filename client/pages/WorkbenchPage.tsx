@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarGrid } from '../components/CalendarGrid';
 import { DayBillPanel } from '../components/DayBillPanel';
 import { ExpenseModal } from '../components/ExpenseModal';
+import { MonthlySummaryPage } from '../components/MonthlySummaryPage';
+import { NotePanel } from '../components/NotePanel';
 import { PendingInvoiceDrawer } from '../components/PendingInvoiceDrawer';
 import { NotchToastHost, toast } from '../components/ui/NotchToastHost';
 import { createDefaultRepository } from '../repositories';
 import {
+  computeMonthlySummary,
   formatCents,
   formatYearMonth,
   getTodayDateString,
@@ -15,7 +18,13 @@ import {
   type PendingDrawerItem,
   type PendingOverview,
 } from '../services/ledgerService';
-import type { CategoryCode, DailyRecord, Expense, InvoiceStatus } from '../types/ledger';
+import type {
+  CategoryCode,
+  DailyRecord,
+  Expense,
+  HandwritingStroke,
+  InvoiceStatus,
+} from '../types/ledger';
 
 interface WorkbenchPageProps {
   service?: LedgerService;
@@ -31,12 +40,16 @@ export function WorkbenchPage({ service: externalService, initialToday }: Workbe
   const todayStr = useMemo(() => initialToday ?? getTodayDateString(), [initialToday]);
   const initialParts = useMemo(() => parseDateParts(todayStr), [todayStr]);
 
+  const [currentView, setCurrentView] = useState<'workbench' | 'summary'>('workbench');
+  const [notePanelOpen, setNotePanelOpen] = useState(false);
+
   const [viewYear, setViewYear] = useState(initialParts.year);
   const [viewMonth, setViewMonth] = useState(initialParts.month);
   const [selectedDate, setSelectedDate] = useState(todayStr);
 
   const [dailyRecordsMap, setDailyRecordsMap] = useState<Record<string, DailyRecord>>({});
   const [monthExpenses, setMonthExpenses] = useState<Expense[]>([]);
+  const [handwritingFlagsMap, setHandwritingFlagsMap] = useState<Record<string, number>>({});
   const [globalPending, setGlobalPending] = useState<PendingOverview>({ count: 0, totalCents: 0 });
 
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
@@ -61,6 +74,7 @@ export function WorkbenchPage({ service: externalService, initialToday }: Workbe
       ]);
       setDailyRecordsMap(monthData.dailyRecordsMap);
       setMonthExpenses(monthData.monthExpenses);
+      setHandwritingFlagsMap(monthData.handwritingFlagsMap);
       setGlobalPending(pendingOverview);
       setDrawerItems(drawerData.items);
       setDrawerTotalCents(drawerData.totalCents);
@@ -110,6 +124,11 @@ export function WorkbenchPage({ service: externalService, initialToday }: Workbe
     setSelectedDate(dateStr);
   };
 
+  const handleCalendarDateClick = (dateStr: string) => {
+    handleSelectDate(dateStr);
+    setNotePanelOpen(true);
+  };
+
   const handleToggleTripDay = async (isTrip: boolean) => {
     await service.toggleTripDay(selectedDate, isTrip);
     await refreshData();
@@ -120,6 +139,27 @@ export function WorkbenchPage({ service: externalService, initialToday }: Workbe
     await service.updateTripLocation(dateStr, location);
     await refreshData();
   };
+
+  const handleSaveTextNote = useCallback(
+    async (dateStr: string, textNote: string) => {
+      await service.updateTextNote(dateStr, textNote);
+      await refreshData();
+    },
+    [service, refreshData]
+  );
+
+  const loadHandwriting = useCallback(
+    (dateStr: string) => service.getHandwriting(dateStr),
+    [service]
+  );
+
+  const handleSaveHandwriting = useCallback(
+    async (dateStr: string, strokes: HandwritingStroke[], canvasHeight: number) => {
+      await service.saveHandwriting(dateStr, strokes, canvasHeight);
+      await refreshData();
+    },
+    [service, refreshData]
+  );
 
   const handleSaveExpense = async (payload: {
     amountInput: string;
@@ -169,91 +209,144 @@ export function WorkbenchPage({ service: externalService, initialToday }: Workbe
     [monthExpenses, selectedDate]
   );
 
+  const monthlySummary = useMemo(
+    () => computeMonthlySummary(viewYear, viewMonth, dailyRecordsMap, monthExpenses),
+    [viewYear, viewMonth, dailyRecordsMap, monthExpenses]
+  );
+
   return (
-    <div className="min-h-screen p-3 md:p-5 flex flex-col items-center">
-      <div className="w-full max-w-5xl bg-[#FAF7F2] border border-[#D8CFC2] rounded-2xl shadow-[0_8px_28px_rgba(84,70,52,0.10)] overflow-hidden relative flex flex-col">
-        <header className="px-4 md:px-6 py-3 bg-[#FFFDF9] border-b border-[#E4DDD2] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label="上个月"
-              onClick={() => handleChangeMonth(-1)}
-              className="paper-btn w-8 h-8 rounded-lg bg-[#FFFDF9] flex items-center justify-center text-sm text-[#6E675E] hover:bg-[#FAF7F2] cursor-pointer"
-            >
-              ◀
-            </button>
-            <h1 className="text-lg md:text-xl font-semibold font-num min-w-[118px] text-center text-[#433D36]">
-              {viewYear}年 {String(viewMonth).padStart(2, '0')}月
-            </h1>
-            <button
-              type="button"
-              aria-label="下个月"
-              onClick={() => handleChangeMonth(1)}
-              className="paper-btn w-8 h-8 rounded-lg bg-[#FFFDF9] flex items-center justify-center text-sm text-[#6E675E] hover:bg-[#FAF7F2] cursor-pointer"
-            >
-              ▶
-            </button>
-            <button
-              type="button"
-              onClick={handleFocusToday}
-              className="paper-btn px-3 h-8 rounded-lg bg-[#F4F1EB] text-xs font-medium text-[#5A534A] ml-1 hover:bg-[#EBE6DD] cursor-pointer"
-            >
-              今天
-            </button>
-          </div>
+    <div className="min-h-screen p-3 md:p-4 flex flex-col items-center">
+      <div className="w-full max-w-7xl bg-[#FAF7F2] border border-[#D8CFC2] rounded-2xl shadow-[0_8px_28px_rgba(84,70,52,0.10)] overflow-hidden relative flex flex-col">
+        {currentView === 'workbench' ? (
+          <>
+            <header className="px-4 md:px-6 py-3 bg-[#FFFDF9] border-b border-[#E4DDD2] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="上个月"
+                  onClick={() => handleChangeMonth(-1)}
+                  className="paper-btn w-8 h-8 rounded-lg bg-[#FFFDF9] flex items-center justify-center text-sm text-[#6E675E] hover:bg-[#FAF7F2] cursor-pointer"
+                >
+                  ◀
+                </button>
+                <h1 className="text-lg md:text-xl font-semibold font-num min-w-[116px] text-center text-[#433D36]">
+                  {viewYear}年 {String(viewMonth).padStart(2, '0')}月
+                </h1>
+                <button
+                  type="button"
+                  aria-label="下个月"
+                  onClick={() => handleChangeMonth(1)}
+                  className="paper-btn w-8 h-8 rounded-lg bg-[#FFFDF9] flex items-center justify-center text-sm text-[#6E675E] hover:bg-[#FAF7F2] cursor-pointer"
+                >
+                  ▶
+                </button>
+                <button
+                  type="button"
+                  onClick={handleFocusToday}
+                  className="paper-btn px-3 h-8 rounded-lg bg-[#F4F1EB] text-xs font-medium text-[#5A534A] ml-1 hover:bg-[#EBE6DD] cursor-pointer"
+                >
+                  今天
+                </button>
+              </div>
 
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className={
-              globalPending.count > 0
-                ? 'paper-btn px-3.5 py-1.5 rounded-full bg-[#FDF3E4] border-[#ECD0C3] text-[#C8503B] flex items-center gap-2 text-xs md:text-sm font-medium cursor-pointer'
-                : 'paper-btn px-3.5 py-1.5 rounded-full bg-[#E9F5F0] border-[#C5E3D7] text-[#2F856B] flex items-center gap-2 text-xs md:text-sm font-medium cursor-pointer'
-            }
-          >
-            {globalPending.count > 0 ? (
-              <>
-                <span className="w-2 h-2 rounded-full bg-[#C8503B]" />
-                <span>
-                  待开发票 {globalPending.count} 笔 ·{' '}
-                  <span className="font-num font-semibold">
-                    {formatCents(globalPending.totalCents)}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setCurrentView('summary')}
+                  className="paper-btn px-3.5 py-1.5 rounded-full bg-[#EDF2FC] border-[#C6D5F5] text-[#385599] flex items-center gap-1.5 text-xs md:text-sm font-medium hover:bg-[#E2EAFB] cursor-pointer"
+                >
+                  <span>月度汇总</span>
+                  <span className="font-num text-xs opacity-90">
+                    · {monthlySummary.tripDaysCount}天 ·{' '}
+                    {formatCents(monthlySummary.totalAmountCents)}
                   </span>
-                </span>
-              </>
-            ) : (
-              <span>✓ 暂无待开发票</span>
-            )}
-          </button>
-        </header>
+                </button>
 
-        <main className="grid grid-cols-1 md:grid-cols-12 min-h-[540px]">
-          <CalendarGrid
-            year={viewYear}
-            month={viewMonth}
-            todayStr={todayStr}
-            selectedDate={selectedDate}
-            dailyRecordsMap={dailyRecordsMap}
-            monthExpenses={monthExpenses}
-            onSelectDate={handleSelectDate}
-          />
-          <DayBillPanel
-            selectedDate={selectedDate}
-            dailyRecord={dailyRecordsMap[selectedDate] ?? null}
-            dayExpenses={dayExpenses}
-            onToggleTripDay={(checked) => void handleToggleTripDay(checked)}
-            onSaveTripLocation={(dateStr, loc) => void handleSaveTripLocation(dateStr, loc)}
-            onOpenCreateExpense={() => {
-              setEditingExpense(null);
-              setExpenseModalOpen(true);
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  className={
+                    globalPending.count > 0
+                      ? 'paper-btn px-3.5 py-1.5 rounded-full bg-[#FDF3E4] border-[#ECD0C3] text-[#C8503B] flex items-center gap-2 text-xs md:text-sm font-medium cursor-pointer'
+                      : 'paper-btn px-3.5 py-1.5 rounded-full bg-[#E9F5F0] border-[#C5E3D7] text-[#2F856B] flex items-center gap-2 text-xs md:text-sm font-medium cursor-pointer'
+                  }
+                >
+                  {globalPending.count > 0 ? (
+                    <>
+                      <span className="w-2 h-2 rounded-full bg-[#C8503B]" />
+                      <span>
+                        待开发票 {globalPending.count} 笔 ·{' '}
+                        <span className="font-num font-semibold">
+                          {formatCents(globalPending.totalCents)}
+                        </span>
+                      </span>
+                    </>
+                  ) : (
+                    <span>✓ 暂无待开发票</span>
+                  )}
+                </button>
+              </div>
+            </header>
+
+            <main className="grid grid-cols-1 lg:grid-cols-12 min-h-[570px]">
+              <CalendarGrid
+                year={viewYear}
+                month={viewMonth}
+                todayStr={todayStr}
+                selectedDate={selectedDate}
+                notePanelOpen={notePanelOpen}
+                dailyRecordsMap={dailyRecordsMap}
+                handwritingFlagsMap={handwritingFlagsMap}
+                monthExpenses={monthExpenses}
+                onSelectDate={handleCalendarDateClick}
+              />
+              <DayBillPanel
+                selectedDate={selectedDate}
+                notePanelOpen={notePanelOpen}
+                dailyRecord={dailyRecordsMap[selectedDate] ?? null}
+                dayExpenses={dayExpenses}
+                onToggleNotePanel={() => setNotePanelOpen((v) => !v)}
+                onToggleTripDay={(checked) => void handleToggleTripDay(checked)}
+                onSaveTripLocation={(dateStr, loc) => void handleSaveTripLocation(dateStr, loc)}
+                onOpenCreateExpense={() => {
+                  setEditingExpense(null);
+                  setExpenseModalOpen(true);
+                }}
+                onOpenEditExpense={(exp) => {
+                  setEditingExpense(exp);
+                  setExpenseModalOpen(true);
+                }}
+                onQuickIssueExpense={(id) => void handleQuickIssue(id)}
+              />
+              {notePanelOpen && (
+                <NotePanel
+                  selectedDate={selectedDate}
+                  initialTextNote={dailyRecordsMap[selectedDate]?.text_note ?? ''}
+                  loadHandwriting={loadHandwriting}
+                  onSaveTextNote={handleSaveTextNote}
+                  onSaveHandwriting={handleSaveHandwriting}
+                  onClose={() => setNotePanelOpen(false)}
+                  onNotifyToast={showToast}
+                />
+              )}
+            </main>
+          </>
+        ) : (
+          <MonthlySummaryPage
+            summary={monthlySummary}
+            onBackToWorkbench={() => setCurrentView('workbench')}
+            onChangeMonth={handleChangeMonth}
+            onJumpToDateWithNote={(dateStr) => {
+              handleSelectDate(dateStr);
+              setCurrentView('workbench');
+              setNotePanelOpen(true);
             }}
-            onOpenEditExpense={(exp) => {
-              setEditingExpense(exp);
-              setExpenseModalOpen(true);
+            onOpenMonthPendingDrawer={() => {
+              setDrawerFilter('month');
+              setDrawerOpen(true);
             }}
-            onQuickIssueExpense={(id) => void handleQuickIssue(id)}
           />
-        </main>
+        )}
       </div>
 
       <ExpenseModal
@@ -277,6 +370,8 @@ export function WorkbenchPage({ service: externalService, initialToday }: Workbe
         onChangeFilter={(f) => setDrawerFilter(f)}
         onLocateDate={(dateStr) => {
           handleSelectDate(dateStr);
+          setCurrentView('workbench');
+          setNotePanelOpen(true);
           setDrawerOpen(false);
         }}
         onQuickIssue={(id) => void handleQuickIssue(id)}

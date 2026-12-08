@@ -5,6 +5,8 @@ import {
   type CategoryCode,
   type DailyRecord,
   type Expense,
+  type HandwritingNote,
+  type HandwritingStroke,
   type InvoiceStatus,
 } from '../types/ledger';
 
@@ -143,6 +145,108 @@ export interface PendingDrawerItem {
   tripLocation: string;
 }
 
+export const DEFAULT_CANVAS_HEIGHT = 800;
+export const CANVAS_EXTEND_STEP = 300;
+export const MIN_CANVAS_HEIGHT = 400;
+
+export interface MonthlyCategorySummaryItem {
+  categoryCode: CategoryCode;
+  count: number;
+  amountCents: number;
+  percentage: number;
+}
+
+export interface MonthlyLedgerRow {
+  expense: Expense;
+  isTripDay: boolean;
+  tripLocation: string;
+}
+
+export interface MonthlySummaryData {
+  year: number;
+  month: number;
+  tripDaysCount: number;
+  tripDays: DailyRecord[];
+  totalAmountCents: number;
+  totalExpenseCount: number;
+  invoiceStats: {
+    issued: { count: number; amountCents: number };
+    pending: { count: number; amountCents: number };
+    not_required: { count: number; amountCents: number };
+  };
+  categoryBreakdown: MonthlyCategorySummaryItem[];
+  ledgerRows: MonthlyLedgerRow[];
+}
+
+export function computeMonthlySummary(
+  year: number,
+  month: number,
+  dailyRecordsMap: Record<string, DailyRecord>,
+  monthExpenses: Expense[]
+): MonthlySummaryData {
+  const ym = formatYearMonth(year, month);
+  const tripDays = Object.values(dailyRecordsMap)
+    .filter((r) => r.record_date.startsWith(`${ym}-`) && r.is_trip_day === 1)
+    .sort((a, b) => a.record_date.localeCompare(b.record_date));
+
+  const totalAmountCents = sumExpenseCents(monthExpenses);
+  const invoiceStats = {
+    issued: { count: 0, amountCents: 0 },
+    pending: { count: 0, amountCents: 0 },
+    not_required: { count: 0, amountCents: 0 },
+  };
+
+  const catMap = new Map<CategoryCode, { count: number; amountCents: number }>();
+
+  for (const exp of monthExpenses) {
+    invoiceStats[exp.invoice_status].count += 1;
+    invoiceStats[exp.invoice_status].amountCents += exp.amount_cents;
+
+    const existing = catMap.get(exp.category_code) ?? { count: 0, amountCents: 0 };
+    existing.count += 1;
+    existing.amountCents += exp.amount_cents;
+    catMap.set(exp.category_code, existing);
+  }
+
+  const categoryBreakdown: MonthlyCategorySummaryItem[] = Array.from(catMap.entries())
+    .map(([categoryCode, stats]) => ({
+      categoryCode,
+      count: stats.count,
+      amountCents: stats.amountCents,
+      percentage:
+        totalAmountCents > 0 ? Math.round((stats.amountCents / totalAmountCents) * 100) : 0,
+    }))
+    .sort((a, b) => b.amountCents - a.amountCents || b.count - a.count);
+
+  const ledgerRows: MonthlyLedgerRow[] = [...monthExpenses]
+    .sort(
+      (a, b) =>
+        a.expense_date.localeCompare(b.expense_date) ||
+        a.created_at.localeCompare(b.created_at) ||
+        a.id.localeCompare(b.id)
+    )
+    .map((expense) => {
+      const rec = dailyRecordsMap[expense.expense_date];
+      return {
+        expense,
+        isTripDay: rec?.is_trip_day === 1,
+        tripLocation: rec?.trip_location ?? '',
+      };
+    });
+
+  return {
+    year,
+    month,
+    tripDaysCount: tripDays.length,
+    tripDays,
+    totalAmountCents,
+    totalExpenseCount: monthExpenses.length,
+    invoiceStats,
+    categoryBreakdown,
+    ledgerRows,
+  };
+}
+
 export class LedgerService {
   private readonly repo: StorageRepository;
   private readonly dailyWriteQueues = new Map<string, Promise<unknown>>();
@@ -165,17 +269,85 @@ export class LedgerService {
   async getMonthData(year: number, month: number): Promise<{
     dailyRecordsMap: Record<string, DailyRecord>;
     monthExpenses: Expense[];
+    handwritingFlagsMap: Record<string, number>;
   }> {
     const ym = formatYearMonth(year, month);
-    const [records, monthExpenses] = await Promise.all([
+    const [records, monthExpenses, hwFlags] = await Promise.all([
       this.repo.listDailyRecordsByMonth(ym),
       this.repo.listExpensesByMonth(ym),
+      this.repo.listHandwritingNoteFlagsByMonth(ym),
     ]);
     const dailyRecordsMap: Record<string, DailyRecord> = {};
     for (const r of records) {
       dailyRecordsMap[r.record_date] = r;
     }
-    return { dailyRecordsMap, monthExpenses };
+    const handwritingFlagsMap: Record<string, number> = {};
+    for (const f of hwFlags) {
+      handwritingFlagsMap[f.record_date] = f.stroke_count;
+    }
+    return { dailyRecordsMap, monthExpenses, handwritingFlagsMap };
+  }
+
+  async getMonthlySummary(year: number, month: number): Promise<MonthlySummaryData> {
+    const { dailyRecordsMap, monthExpenses } = await this.getMonthData(year, month);
+    return computeMonthlySummary(year, month, dailyRecordsMap, monthExpenses);
+  }
+
+  async updateTextNote(recordDate: string, textNote: string): Promise<DailyRecord> {
+    parseDateParts(recordDate);
+    return this.enqueueDailyOp(recordDate, async () => {
+      const existing = await this.repo.getDailyRecord(recordDate);
+      return this.repo.upsertDailyRecord({
+        record_date: recordDate,
+        is_trip_day: existing?.is_trip_day ?? 0,
+        trip_location: existing?.trip_location ?? '',
+        text_note: textNote,
+      });
+    });
+  }
+
+  async getHandwriting(recordDate: string): Promise<{
+    strokes: HandwritingStroke[];
+    strokeCount: number;
+    canvasHeight: number;
+  }> {
+    parseDateParts(recordDate);
+    const note = await this.repo.getHandwritingNote(recordDate);
+    if (!note) {
+      return { strokes: [], strokeCount: 0, canvasHeight: DEFAULT_CANVAS_HEIGHT };
+    }
+    let strokes: HandwritingStroke[] = [];
+    try {
+      const parsed = JSON.parse(note.strokes_json);
+      if (Array.isArray(parsed)) {
+        strokes = parsed as HandwritingStroke[];
+      }
+    } catch {
+      strokes = [];
+    }
+    return {
+      strokes,
+      strokeCount: note.stroke_count,
+      canvasHeight: Math.max(MIN_CANVAS_HEIGHT, note.canvas_height || DEFAULT_CANVAS_HEIGHT),
+    };
+  }
+
+  async saveHandwriting(
+    recordDate: string,
+    strokes: HandwritingStroke[],
+    canvasHeight: number
+  ): Promise<HandwritingNote> {
+    parseDateParts(recordDate);
+    const clampedHeight = Math.max(MIN_CANVAS_HEIGHT, Math.round(canvasHeight));
+    const hasInk = strokes.some((s) => s.tool === 'pen' && s.points.length > 0);
+    const normalized = hasInk ? strokes : [];
+    const strokeCount = normalized.filter((s) => s.tool === 'pen').length;
+    return this.repo.upsertHandwritingNote({
+      record_date: recordDate,
+      strokes_json: JSON.stringify(normalized),
+      stroke_count: strokeCount,
+      canvas_height: clampedHeight,
+    });
   }
 
   async toggleTripDay(recordDate: string, isTripDay: boolean): Promise<DailyRecord> {
