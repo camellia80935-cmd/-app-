@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../client/App';
@@ -180,5 +181,54 @@ describe('0.2.0 M2 Handwriting/Text Notes & Monthly Summary UI', () => {
     fireEvent.click(screen.getByRole('button', { name: '12-08' }));
     expect(await screen.findByRole('complementary', { name: '当日备注栏' })).toBeInTheDocument();
     expect(screen.getByText('2026-12-08 周二')).toBeInTheDocument();
+  });
+
+  it('restores previous stroke snapshot on undo and reapplies on redo under StrictMode', async () => {
+    render(
+      <StrictMode>
+        <App initialToday="2026-12-08" />
+      </StrictMode>
+    );
+    await screen.findByText('2026-12-08 周二');
+
+    fireEvent.click(screen.getByRole('button', { name: '✎ 备注' }));
+    const canvas = await screen.findByLabelText('手写备注画布');
+
+    // Draw 2 pen strokes
+    fireEvent.pointerDown(canvas, { pointerType: 'pen', clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(canvas, { pointerType: 'pen', clientX: 30, clientY: 30 });
+    fireEvent.pointerUp(canvas, { pointerType: 'pen' });
+
+    fireEvent.pointerDown(canvas, { pointerType: 'pen', clientX: 40, clientY: 40 });
+    fireEvent.pointerMove(canvas, { pointerType: 'pen', clientX: 60, clientY: 60 });
+    fireEvent.pointerUp(canvas, { pointerType: 'pen' });
+
+    // Switch to eraser and draw 3rd stroke
+    fireEvent.click(screen.getByRole('button', { name: '笔擦状态切换' }));
+    fireEvent.pointerDown(canvas, { pointerType: 'pen', clientX: 45, clientY: 45 });
+    fireEvent.pointerMove(canvas, { pointerType: 'pen', clientX: 55, clientY: 55 });
+    fireEvent.pointerUp(canvas, { pointerType: 'pen' });
+
+    await waitFor(() => {
+      const db = JSON.parse(window.localStorage.getItem('trip_expense_db_v1') || '{}');
+      const strokes = JSON.parse(db.handwriting_notes['2026-12-08'].strokes_json);
+      expect(strokes).toHaveLength(3);
+    });
+
+    // Undo removes eraser stroke (2 pen strokes remain)
+    fireEvent.click(screen.getByRole('button', { name: '撤销' }));
+    await waitFor(() => {
+      const db = JSON.parse(window.localStorage.getItem('trip_expense_db_v1') || '{}');
+      const strokes = JSON.parse(db.handwriting_notes['2026-12-08'].strokes_json);
+      expect(strokes).toHaveLength(2);
+    });
+
+    // Redo reapplies eraser stroke (3 strokes)
+    fireEvent.click(screen.getByRole('button', { name: '重做' }));
+    await waitFor(() => {
+      const db = JSON.parse(window.localStorage.getItem('trip_expense_db_v1') || '{}');
+      const strokes = JSON.parse(db.handwriting_notes['2026-12-08'].strokes_json);
+      expect(strokes).toHaveLength(3);
+    });
   });
 });

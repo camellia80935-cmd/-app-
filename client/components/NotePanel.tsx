@@ -272,7 +272,8 @@ export function NotePanel({
     const y = e.clientY - rect.top;
     const pressure = typeof e.pressure === 'number' && e.pressure > 0 ? e.pressure : 0.5;
 
-    setUndoStack((prev) => [...prev, strokesRef.current]);
+    const prevSnapshot = strokesRef.current;
+    setUndoStack((prev) => [...prev, prevSnapshot]);
     setRedoStack([]);
 
     const newStroke: HandwritingStroke = {
@@ -282,7 +283,7 @@ export function NotePanel({
       points: [[x, y, pressure]],
     };
     activeStrokeRef.current = newStroke;
-    const nextStrokes = [...strokesRef.current, newStroke];
+    const nextStrokes = [...prevSnapshot, newStroke];
     strokesRef.current = nextStrokes;
     setStrokes(nextStrokes);
     redrawCanvas(nextStrokes);
@@ -310,8 +311,9 @@ export function NotePanel({
   const handleUndo = () => {
     if (undoStack.length === 0) return;
     const prevSnapshot = undoStack[undoStack.length - 1];
+    const currentSnapshot = strokesRef.current;
     setUndoStack((prev) => prev.slice(0, -1));
-    setRedoStack((prev) => [...prev, strokesRef.current]);
+    setRedoStack((prev) => [...prev, currentSnapshot]);
     strokesRef.current = prevSnapshot;
     setStrokes(prevSnapshot);
     redrawCanvas(prevSnapshot);
@@ -321,8 +323,9 @@ export function NotePanel({
   const handleRedo = () => {
     if (redoStack.length === 0) return;
     const nextSnapshot = redoStack[redoStack.length - 1];
+    const currentSnapshot = strokesRef.current;
     setRedoStack((prev) => prev.slice(0, -1));
-    setUndoStack((prev) => [...prev, strokesRef.current]);
+    setUndoStack((prev) => [...prev, currentSnapshot]);
     strokesRef.current = nextSnapshot;
     setStrokes(nextSnapshot);
     redrawCanvas(nextSnapshot);
@@ -331,7 +334,8 @@ export function NotePanel({
 
   const handleClearConfirmed = () => {
     if (strokesRef.current.length === 0) return;
-    setUndoStack((prev) => [...prev, strokesRef.current]);
+    const currentSnapshot = strokesRef.current;
+    setUndoStack((prev) => [...prev, currentSnapshot]);
     setRedoStack([]);
     strokesRef.current = [];
     setStrokes([]);
