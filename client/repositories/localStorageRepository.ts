@@ -5,11 +5,13 @@ import {
   type Expense,
   type ExpenseAttachment,
   type HandwritingNote,
+  type HandwritingNoteFlag,
 } from '../types/ledger';
 import type {
   StorageRepository,
   UpdateExpensePatch,
   UpsertDailyRecordInput,
+  UpsertHandwritingNoteInput,
 } from './storageRepository';
 
 const DEFAULT_STORAGE_KEY = 'trip_expense_db_v1';
@@ -116,6 +118,39 @@ export class LocalStorageRepository implements StorageRepository {
       updated_at: record.updated_at ?? new Date().toISOString(),
     };
     db.daily_records[next.record_date] = next;
+    this.writeSnapshot(db);
+    return next;
+  }
+
+  async getHandwritingNote(recordDate: string): Promise<HandwritingNote | null> {
+    const db = this.readSnapshot();
+    return db.handwriting_notes[recordDate] ?? null;
+  }
+
+  async listHandwritingNoteFlagsByMonth(yearMonth: string): Promise<HandwritingNoteFlag[]> {
+    const db = this.readSnapshot();
+    return Object.values(db.handwriting_notes)
+      .filter((n) => n.record_date.startsWith(`${yearMonth}-`))
+      .sort((a, b) => a.record_date.localeCompare(b.record_date))
+      .map((n) => ({ record_date: n.record_date, stroke_count: n.stroke_count }));
+  }
+
+  async upsertHandwritingNote(note: UpsertHandwritingNoteInput): Promise<HandwritingNote> {
+    if (!Number.isInteger(note.stroke_count) || note.stroke_count < 0) {
+      throw new Error('Constraint violation: stroke_count must be >= 0');
+    }
+    if (!Number.isInteger(note.canvas_height) || note.canvas_height < 400) {
+      throw new Error('Constraint violation: canvas_height must be >= 400');
+    }
+    const db = this.readSnapshot();
+    const next: HandwritingNote = {
+      record_date: note.record_date,
+      strokes_json: note.strokes_json,
+      stroke_count: note.stroke_count,
+      canvas_height: note.canvas_height,
+      updated_at: note.updated_at ?? new Date().toISOString(),
+    };
+    db.handwriting_notes[next.record_date] = next;
     this.writeSnapshot(db);
     return next;
   }

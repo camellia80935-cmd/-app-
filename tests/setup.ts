@@ -63,6 +63,36 @@ if (
   });
 }
 
+if (typeof HTMLElement !== 'undefined') {
+  if (!HTMLElement.prototype.setPointerCapture) {
+    HTMLElement.prototype.setPointerCapture = () => {};
+  }
+  if (!HTMLElement.prototype.releasePointerCapture) {
+    HTMLElement.prototype.releasePointerCapture = () => {};
+  }
+}
+
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = (() =>
+    ({
+      clearRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      stroke: () => {},
+      arc: () => {},
+      fill: () => {},
+      save: () => {},
+      restore: () => {},
+      globalCompositeOperation: 'source-over',
+      strokeStyle: '#433D36',
+      fillStyle: '#433D36',
+      lineWidth: 2,
+      lineCap: 'round',
+      lineJoin: 'round',
+    }) as unknown as CanvasRenderingContext2D) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+}
+
 beforeEach(() => {
   window.localStorage.clear();
 });

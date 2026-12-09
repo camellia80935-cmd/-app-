@@ -172,4 +172,68 @@ describe('LedgerService & StorageRepository integration', () => {
     expect(joined).toContain('idx_expenses_pending_invoice');
     expect(joined).toContain('idx_attachments_expense_id');
   });
+
+  it('computes monthly summary distinguishing trip days from all monthly expenses', async () => {
+    const repo = new LocalStorageRepository('test_m2_summary_db');
+    const service = new LedgerService(repo);
+    await service.init();
+
+    // 1. Trip day without expenses
+    await service.toggleTripDay('2026-12-06', true);
+    await service.updateTripLocation('2026-12-06', '上海');
+
+    // 2. Trip day with expenses
+    await service.toggleTripDay('2026-12-08', true);
+    await service.updateTripLocation('2026-12-08', '上海');
+    await service.addExpense({
+      expense_date: '2026-12-08',
+      amountInput: '420.00',
+      category_code: 'travel/train',
+      invoice_status: 'pending',
+    });
+
+    // 3. Non-trip day with expense
+    await service.addExpense({
+      expense_date: '2026-12-09',
+      amountInput: '35.50',
+      category_code: 'local_transport/taxi',
+      invoice_status: 'issued',
+    });
+
+    const summary = await service.getMonthlySummary(2026, 12);
+    expect(summary.tripDaysCount).toBe(2);
+    expect(summary.totalExpenseCount).toBe(2);
+    expect(summary.totalAmountCents).toBe(45550);
+    expect(summary.invoiceStats.pending).toEqual({ count: 1, amountCents: 42000 });
+    expect(summary.invoiceStats.issued).toEqual({ count: 1, amountCents: 3550 });
+    expect(summary.categoryBreakdown[0].categoryCode).toBe('travel/train');
+  });
+
+  it('preserves trip day and location when updating text_note and persists handwriting', async () => {
+    const repo = new LocalStorageRepository('test_m2_notes_db');
+    const service = new LedgerService(repo);
+    await service.init();
+
+    await service.toggleTripDay('2026-12-08', true);
+    await service.updateTripLocation('2026-12-08', '杭州');
+    const updated = await service.updateTextNote('2026-12-08', '拜访客户');
+
+    expect(updated.is_trip_day).toBe(1);
+    expect(updated.trip_location).toBe('杭州');
+    expect(updated.text_note).toBe('拜访客户');
+
+    await service.saveHandwriting(
+      '2026-12-08',
+      [{ tool: 'pen', color: '#433D36', width: 2, points: [[10, 10, 0.5], [30, 30, 0.6]] }],
+      1100
+    );
+
+    const hw = await service.getHandwriting('2026-12-08');
+    expect(hw.strokeCount).toBe(1);
+    expect(hw.canvasHeight).toBe(1100);
+    expect(hw.strokes).toHaveLength(1);
+
+    const flags = await repo.listHandwritingNoteFlagsByMonth('2026-12');
+    expect(flags).toEqual([{ record_date: '2026-12-08', stroke_count: 1 }]);
+  });
 });
