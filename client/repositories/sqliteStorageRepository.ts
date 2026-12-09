@@ -1,13 +1,14 @@
-import type { DailyRecord, Expense } from '../types/ledger';
+import type { DailyRecord, Expense, HandwritingNote, HandwritingNoteFlag } from '../types/ledger';
 import { SQLITE_CREATE_SCHEMA_SQL, SQLITE_PRAGMAS } from './sqliteSchema';
 import type {
   StorageRepository,
   UpdateExpensePatch,
   UpsertDailyRecordInput,
+  UpsertHandwritingNoteInput,
 } from './storageRepository';
 
 export interface SqliteExecutor {
-  execute(statements: string): Promise<void>;
+  execute(statements: string, transaction?: boolean): Promise<void>;
   run(statement: string, values?: unknown[]): Promise<void>;
   query<T = Record<string, unknown>>(statement: string, values?: unknown[]): Promise<{ values?: T[] }>;
 }
@@ -23,7 +24,7 @@ export class SqliteStorageRepository implements StorageRepository {
   async init(): Promise<void> {
     if (this.initialized) return;
     for (const pragma of SQLITE_PRAGMAS) {
-      await this.db.execute(pragma);
+      await this.db.execute(pragma, false);
     }
     for (const ddl of SQLITE_CREATE_SCHEMA_SQL) {
       await this.db.execute(ddl);
@@ -78,6 +79,48 @@ export class SqliteStorageRepository implements StorageRepository {
       is_trip_day: record.is_trip_day,
       trip_location: record.trip_location,
       text_note: record.text_note,
+      updated_at: updatedAt,
+    };
+  }
+
+  async getHandwritingNote(recordDate: string): Promise<HandwritingNote | null> {
+    await this.init();
+    const res = await this.db.query<HandwritingNote>(
+      `SELECT record_date, strokes_json, stroke_count, canvas_height, updated_at
+       FROM handwriting_notes WHERE record_date = ? LIMIT 1;`,
+      [recordDate]
+    );
+    return res.values?.[0] ?? null;
+  }
+
+  async listHandwritingNoteFlagsByMonth(yearMonth: string): Promise<HandwritingNoteFlag[]> {
+    await this.init();
+    const res = await this.db.query<HandwritingNoteFlag>(
+      `SELECT record_date, stroke_count
+       FROM handwriting_notes WHERE record_date LIKE ? ORDER BY record_date ASC;`,
+      [`${yearMonth}-%`]
+    );
+    return res.values ?? [];
+  }
+
+  async upsertHandwritingNote(note: UpsertHandwritingNoteInput): Promise<HandwritingNote> {
+    await this.init();
+    const updatedAt = note.updated_at ?? new Date().toISOString();
+    await this.db.run(
+      `INSERT INTO handwriting_notes (record_date, strokes_json, stroke_count, canvas_height, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(record_date) DO UPDATE SET
+         strokes_json = excluded.strokes_json,
+         stroke_count = excluded.stroke_count,
+         canvas_height = excluded.canvas_height,
+         updated_at = excluded.updated_at;`,
+      [note.record_date, note.strokes_json, note.stroke_count, note.canvas_height, updatedAt]
+    );
+    return {
+      record_date: note.record_date,
+      strokes_json: note.strokes_json,
+      stroke_count: note.stroke_count,
+      canvas_height: note.canvas_height,
       updated_at: updatedAt,
     };
   }

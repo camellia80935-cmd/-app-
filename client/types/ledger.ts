@@ -101,6 +101,24 @@ export interface HandwritingNote {
   updated_at: string;
 }
 
+export type HandwritingTool = 'pen' | 'eraser';
+
+export type InkColor = '#433D36' | '#3B5B9E' | '#C8503B';
+
+export type StrokePoint = [number, number, number];
+
+export interface HandwritingStroke {
+  tool: HandwritingTool;
+  color: string;
+  width: number;
+  points: StrokePoint[];
+}
+
+export interface HandwritingNoteFlag {
+  record_date: string;
+  stroke_count: number;
+}
+
 export interface Expense {
   id: string;
   expense_date: string;
